@@ -23,6 +23,9 @@ module Kit
         #{BIN} specs spec/services --fail-fast
     TEXT
 
+    # After `run`: :passed, :failed, :empty (no examples) or :no_report (RSpec could not run).
+    attr_reader :result
+
     def initialize(out:, runner:, root:)
       @out = out
       @runner = runner
@@ -65,6 +68,7 @@ module Kit
       @out.puts "detail: #{quote(detail)}" unless detail.empty?
       raw = ["bundle exec rspec", *paths].join(" ")
       @out.puts "help: check that `bundle install` has run and the path exists; `#{raw}` shows the raw output"
+      @result = :no_report
       1
     end
 
@@ -77,11 +81,13 @@ module Kit
       @out.puts summary_line(summary, errors)
       load_errors(report) if errors.positive?
       full ? failed.each { |example| failure_block(example) } : failure_table(failed)
-      failed.empty? && errors.zero? ? 0 : 1
+      @result = failed.empty? && errors.zero? ? :passed : :failed
+      @result == :passed ? 0 : 1
     end
 
     def no_examples(paths)
       @out.puts "rspec: 0 examples found in #{paths.empty? ? 'this project' : paths.join(' ')}"
+      @result = :empty
       0
     end
 
