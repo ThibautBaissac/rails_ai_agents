@@ -20,6 +20,7 @@ Prefer the kit wrapper: it prints the totals and only the failures. Use raw `rsp
 .claude/kit/kit specs                            # Full suite: one line when green
 .claude/kit/kit specs spec/models/user_spec.rb:25 --full   # Whole message and backtrace of one failure
 .claude/kit/kit specs spec/services --fail-fast  # Also: --only-failures
+.claude/kit/kit check spec/models/user_spec.rb app/models/user.rb   # Specs and RuboCop in one answer; exit 0 only when both pass
 bundle exec rspec                                # Full suite
 bundle exec rspec spec/models/                   # Directory
 bundle exec rspec spec/models/user_spec.rb       # Single file
@@ -92,3 +93,13 @@ bin/rails dbconsole                              # Direct database CLI (psql)
 bin/rails middleware                              # List middleware stack
 bin/rails stats                                  # Code statistics
 ```
+
+## Sprint Runs (`/orchestrate`)
+```bash
+.claude/kit/kit stories requirements/sprints/sprint-12.md   # Check a sprint plan; stories in build order
+.claude/kit/kit run status                       # Where the run stands and what is next
+.claude/kit/kit run status US-003                # The tasks of one story, with agent and state
+.claude/kit/kit run report --trace               # Stories and use cases built; use case, story, task, files
+```
+
+Only `/orchestrate` moves a run forward (`run start`, `story`, `tasks`, `red`, `green`, `done`, `fail`). Never edit `.specify/orchestrator/run.json` by hand.

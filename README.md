@@ -1,8 +1,9 @@
 # Rails AI Agents
 
-A production-ready Claude Code setup for Ruby on Rails development: **19 specialized agents**, **26 slash commands** (including the [SDD kit](#spec-driven-development-sdd-kit)), **18 skills**, **14 rules** (11 path-scoped + 3 always-on), **1 MCP**, and **6 lifecycle hooks**. Drop it into your project and your AI assistant instantly knows Rails conventions, TDD workflows, and production patterns.
+A production-ready Claude Code setup for Ruby on Rails development: **19 specialized agents**, **30 slash commands** (including the [SDD kit](#spec-driven-development-sdd-kit) and the [`/orchestrate` gateway](#orchestrator-orchestrate)), **19 skills**, **14 rules** (11 path-scoped + 3 always-on), **1 MCP**, and **6 lifecycle hooks**. Drop it into your project and your AI assistant instantly knows Rails conventions, TDD workflows, and production patterns.
 
 Also includes:
+- [`/orchestrate`](#orchestrator-orchestrate) — one gateway that builds the user stories of a sprint plan in the given order, with the agents working in tandem.
 - [Spec Driven Development (SDD) kit](#spec-driven-development-sdd-kit) — a full specification-to-implementation pipeline + lightweight mode for bug fixes.
 - a separate 37signals-style conventions pack (`.claude_37signals/`) for teams that prefer rich models + Minitest over the default layered setup.
 - Claude Code Extensibility Guide
@@ -81,12 +82,16 @@ Run these scripts after adding, removing, or renaming any skill or rule. If Code
 
 ### Commands (`.claude/commands/`)
 
-26 slash commands across 4 namespaces. See also [SDD commands](#sdd-commands-claudecommandssdd) below.
+30 slash commands across 4 namespaces. See also [SDD commands](#sdd-commands-claudecommandssdd) below.
 
-#### Standalone (7)
+#### Standalone (11)
 
 | Command | Purpose |
 |---|---|
+| `/orchestrate` | The one gateway: takes a sprint plan, story ids or any request and runs the right flow with the right agents. See [Orchestrator](#orchestrator-orchestrate) |
+| `/user-story` | Writes implementation-ready user stories, one file per story, asking questions first |
+| `/srs` | Writes a requirements specification with numbered requirements, rules and use cases |
+| `/story-next` | Lists the stories that can be built next (read-only) |
 | `/feature-spec` | Structured interview to write a complete spec with Gherkin scenarios |
 | `/feature-spec-review` | Scores specs, identifies gaps, generates missing scenarios |
 | `/feature-plan` | Converts spec into TDD implementation plan with PR breakdown |
@@ -107,7 +112,7 @@ Run these scripts after adding, removing, or renaming any skill or rule. If Code
 
 ### Skills (`.claude/skills/`)
 
-18 skills with reference docs. Two patterns: **task skills** (user-invocable workflows) and **knowledge skills** (auto-loaded conventions).
+19 skills with reference docs. Two patterns: **task skills** (user-invocable workflows) and **knowledge skills** (auto-loaded conventions).
 
 | Skill | Type | Purpose |
 |---|---|---|
@@ -115,6 +120,7 @@ Run these scripts after adding, removing, or renaming any skill or rule. If Code
 | `security-audit` | Task | OWASP Top 10 audit with Brakeman (runs with opus) |
 | `accessibility-review` | Task | WCAG 2.2 AA audit with axe-core / Lighthouse / Pa11y, progressive-disclosure references for ARIA patterns and Rails snippets (runs with opus) |
 | `codex-review` | Task | Independent second opinion from OpenAI Codex CLI on plans, diffs, or specs |
+| `story-readiness` | Task | Decides whether a story or spec can be built as written: Ready, Ready with questions, Not ready (read-only) |
 | `dependabot-review` | Task | Reviews Dependabot gem upgrade PRs for breaking changes and merge readiness |
 | `behavioral-guidelines` | Knowledge | Guidelines to reduce common LLM coding mistakes (auto-loaded) |
 | `rails-architecture` | Knowledge | Layered architecture decisions (runs with opus) |
@@ -301,6 +307,41 @@ For bug fixes and small features that don't need the full SDD ceremony. Three co
 
 The lightweight pipeline warns you if your change looks too complex (>3 acceptance criteria or >6 files affected) and suggests switching to the full pipeline.
 
+## Orchestrator (`/orchestrate`)
+
+One command in front of everything else. It takes a sprint plan and carries its user stories, **in the order of the plan**, to reviewed and tested code. A single request (a feature, a small change, a production error, a review, a question) enters through the same command and is sent to the flow that fits. The agents, skills, rules and every `/sdd:*`, `/sdd-change:*` and `/sentry:*` command are unchanged and still work on their own.
+
+```bash
+/user-story requirements/billing.md            # write the stories (or bring your own in the same format)
+/orchestrate requirements/sprints/sprint-12.md # build them in the order of the sprint plan
+/orchestrate US-003 US-001                     # or name the stories and their order directly
+/orchestrate                                   # continue an interrupted run
+```
+
+| Stage | What happens | Decided by |
+|---|---|---|
+| Intake | Sprint plan, stories and use cases are read and checked: every id exists, no story before one it needs, no circle | `kit stories` (exit code) |
+| Readiness | Each story is checked; one that is not ready is set aside with its questions | `story-readiness` skill |
+| Approval | Build order, flow per story and stories set aside are shown; nothing is written before a yes | you |
+| Build | Per story: `/sdd:specify` → `plan` → `tasks`, then each task goes RED (`rspec-agent`), GREEN (the layer's agent), CLEAN (`lint-agent`); `tdd-refactoring-agent` after each phase | `kit run red`, `green`, `done` (exit codes) |
+| Close | `code-review`, `security-audit`, `database-reviewer` for migrations, `/sdd:validate` against the story and its use cases | `kit run story <id> done`, refused while a task is open |
+| Report | Stories and use cases built, failed, blocked or set aside, with the trace use case → story → task → files | `kit run report --trace` |
+
+- **Order:** the sprint plan's order is the build order. Links between stories (`Dependencies`) and to use cases (`Use Cases`) are checked and traced, never used to reorder. A conflict stops the run before any code
+- **Tandem:** every agent gets the same handoff form and returns the same report form. An agent's "done" moves nothing; the gate's exit code does
+- **Failure:** a task gets two attempts. The second failure fails its story, writes a lesson to `.specify/memory/lessons-learned.md` and blocks the stories that need it; the others go on in order
+- **Resume:** the state is in `.specify/orchestrator/run.json`. Call `/orchestrate` again and it continues at the next open task
+
+| File | Holds |
+|---|---|
+| `.claude/commands/orchestrate.md` | The gateway |
+| `.claude/orchestrator/intake.md` | Layout of the sprint plan; the story fields and use case ids that are read |
+| `.claude/orchestrator/routing.md` | The one task-to-agent table; `kit run tasks` reads it |
+| `.claude/orchestrator/contracts.md` | Handoff and report forms, the `run.json` format, story and task states |
+| `docs/orchestrator/orchestrator.pdf` | Five diagrams: gateway, pipeline, task loop, task states, sprint plan and trace |
+
+Limits: the gateway is a set of instructions that a model follows; the checks, gates and state file are code. It runs in the main session, because a subagent cannot start other agents. `/sdd:implement-subagents` and `implementation-agent` keep their own routing tables for use outside the gateway.
+
 ## Vendors (`.claude/vendors.yaml`)
 
 Third-party repositories the agents use as read-only references. The file lists each repository with its URL and a pinned commit. Nothing from them is copied into the kit.
@@ -338,12 +379,16 @@ Wrappers around everyday commands that give an agent a short, structured answer 
 |---|---|
 | `.claude/kit/kit specs [path] [--full] [--fail-fast] [--only-failures]` | `rspec: 212 examples, 2 failed, 1 pending (14.2s)`, then one row per failure: location, example, error (first 300 characters). `--full` gives the whole message and the application's backtrace lines |
 | `.claude/kit/kit routes [text ...] [--limit N]` | `count: 7 of 143 total`, then verb, path, action, helper for the routes that contain every text. No match prints `routes: 0 of 143 routes match "invoices"` |
+| `.claude/kit/kit check [path ...]` | The `specs` answer, `rubocop: 3 files, 0 offenses` with one row per offense, then `check: pass` or `check: fail`. The gate between two steps of a task |
+| `.claude/kit/kit stories <sprint plan \| US-id ...>` | `plan: sound, 3 stories in build order`, then order, id, title, status, points, needs, use cases. Problems (missing story or use case, a story placed before one it needs, a circle) are listed and exit with 1 |
+| `.claude/kit/kit run <command>` | State of a sprint run in `.specify/orchestrator/run.json`: `start`, `status`, `story`, `tasks`, the gates `red`, `green`, `done`, `fail`, and `report`. Every answer ends with a `next:` line |
 | `.claude/kit/kit` | What the tool is and its commands; `<command> --help` for flags and examples |
 
 - Exit codes: 0 success, 1 failed specs or a command that could not run, 2 usage error. Unknown flags are refused, never ignored
 - Errors are printed on stdout as `error:`, `detail:` and `help:` lines, without the backtrace
 - `specs` runs `bundle exec rspec` with the JSON formatter; `routes` reads `bin/rails routes --expanded`. Neither changes how specs or routes behave
-- Tests: `ruby .claude/kit/test/kit_test.rb`
+- `check` runs `bundle exec rubocop --format json` and never corrects anything; `run` moves a task only when RSpec or the check gives the result its gate asks for
+- Tests: `ruby .claude/kit/test/kit_test.rb` and `ruby .claude/kit/test/orchestrator_test.rb`
 
 ## Scripts (`scripts/`)
 

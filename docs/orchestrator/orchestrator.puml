@@ -1,0 +1,312 @@
+' Orchestrator for rails_ai_agents: one gateway that takes any request and gets the agents to work together.
+' Five diagrams. Render to one PDF (needs plantuml, rsvg-convert, pdfunite):
+'   plantuml -tsvg -o /tmp/orch orchestrator.puml
+'   for f in /tmp/orch/*.svg; do rsvg-convert -f pdf -o "${f%.svg}.pdf" "$f"; done
+'   pdfunite /tmp/orch/*.pdf orchestrator.pdf
+
+@startuml 1-gateway
+title 1. One-stop gateway: every request enters through /orchestrate
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam componentStyle rectangle
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor #FFFFFF
+}
+left to right direction
+
+actor "You" as user
+
+rectangle "/orchestrate  (main session, the only entry point)" as gateway #EAF2FB {
+  rectangle "1. Intake\nread the sprint plan;\ncheck links and order" as intake
+  rectangle "2. Route\npick one flow" as route
+  rectangle "3. Conduct\nspawn agents, check gates,\nrecord state" as conduct
+  rectangle "4. Report\nwhat was done, what is open" as report
+  intake --> route
+  route --> conduct
+  conduct --> report
+}
+
+rectangle "Flows (existing commands, unchanged)" as flows #F4F4F4 {
+  rectangle "Feature\n/sdd:specify, plan, tasks,\nanalyze, validate" as f_feature
+  rectangle "Small change or bug\n/sdd-change:specify, tasks" as f_change
+  rectangle "Production error\n/sentry:monitor, fix-error" as f_sentry
+  rectangle "Review or audit only\ncode-review, security-audit" as f_review
+  rectangle "Question\nanswer, no agents" as f_question
+}
+
+rectangle "Specialist agents (unchanged)" as agents #F4F4F4 {
+  rectangle "rspec-agent" as a_test
+  rectangle "Layer agents\nmigration, model, service, query,\ncontroller, policy, form, presenter,\nviewcomponent, turbo, stimulus,\ntailwind, job, mailer" as a_layer
+  rectangle "lint-agent\ntdd-refactoring-agent" as a_quality
+  rectangle "database-reviewer" as a_db
+}
+
+rectangle "Shared by all flows" as shared #FFF7E6 {
+  database "run.json\nstate of every task" as state
+  rectangle "Gates\nkit run red, green, done\nkit check" as gates
+  rectangle "Routing table\ntask target -> agent" as routing
+  rectangle "Vendors\napply table (axi)" as vendors
+}
+
+rectangle "What comes in" as inputs #F4F4F4 {
+  rectangle "Sprint plan\n(from the Sprint Planner):\nstory ids in build order" as in_sprint
+  rectangle "One request\nin plain words" as in_plain
+  rectangle "User stories\nlinked to each other\nand to use cases" as in_stories
+  rectangle "Use cases\n(IEEE 830 requirements\nspecification)" as in_usecases
+}
+
+user --> inputs
+in_sprint --> intake
+in_plain --> intake
+in_stories --> intake
+in_usecases --> intake
+report --> user
+
+route ..> f_feature
+route ..> f_change
+route ..> f_sentry
+route ..> f_review
+route ..> f_question
+
+conduct --> a_test
+conduct --> a_layer
+conduct --> a_quality
+conduct --> a_db
+
+conduct --> state
+conduct --> gates
+conduct --> routing
+conduct --> vendors
+@enduml
+
+@startuml 2-pipeline
+title 2. What the gateway does with a request
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam ArrowColor #555555
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #555555
+skinparam ActivityDiamondBackgroundColor #FFF7E6
+skinparam ActivityDiamondBorderColor #555555
+
+start
+:You: /orchestrate <sprint plan or request>;
+:Read run.json if a run exists for this feature;
+if (Unfinished run?) then (yes)
+  :Resume at the first unfinished task;
+else (no)
+  :Intake: classify the request;
+  switch (Kind of request)
+  case (question)
+    :Answer directly;
+    stop
+  case (review or audit)
+    :Run code-review / security-audit;
+    :Report findings;
+    stop
+  case (production error)
+    :sentry flow: find the error,\nwrite a failing spec for it;
+  case (small change or bug)
+    :sdd-change: specify, tasks;
+  case (feature)
+    :Treat as a set of one story;
+  case (sprint plan)
+    :Read the sprint plan, its stories
+and their use cases;
+    :Build the link graph (diagram 5):\nstory -> stories it needs,\nstory -> use cases it realises;
+    if (Plan sound?\n(every id exists, no circle,\nno story before one it needs)) then (no)
+      :List the problems for you\nor the Sprint Planner to fix;
+      stop
+    else (yes)
+    endif
+    :Readiness check per story;\nnot-ready stories are set aside with their questions;
+    :Keep the order of the sprint plan;
+  endswitch
+  :Show the build order, the stories set aside,\nand the use cases covered;
+  if (You approve?) then (no)
+    stop
+  else (yes)
+  endif
+  :Create run.json (stories and their tasks);
+endif
+
+while (Next story in sprint order?\n(skip a story whose needed story\nfailed or was set aside)) is (yes)
+  :sdd for this story: specify, plan, tasks, analyze\n(sdd-change for a small one);
+  if (Spec consistent?) then (no)
+    :Set the story aside with its questions;\nblock the stories that need it;
+  else (yes)
+
+while (Phases left?) is (yes)
+  while (Tasks left in phase?) is (yes)
+    :Pick next task whose prerequisites are done\n(tasks marked [P] with no shared files run together);
+    :Run the task loop (diagram 3);
+    if (Task failed twice?) then (yes)
+      :Mark failed, record in lessons-learned.md,\nblock the tasks that depend on it;
+    else (no)
+      :Mark done in run.json;
+    endif
+  endwhile (no)
+  :tdd-refactoring-agent on the phase;
+  if (Gate: kit check green?) then (no)
+    :Undo the refactor, keep the green code;
+  else (yes)
+  endif
+endwhile (no)
+:Story reviews: code-review, security-audit,\ndatabase-reviewer if migrations changed;
+:/sdd:validate against the story and its use cases;
+:Mark the story done; record story -> tasks -> specs;
+  endif
+endwhile (no)
+
+:Report: stories done, failed, blocked, set aside;\ntrace table: use case -> story -> tasks -> specs;
+stop
+@enduml
+
+@startuml 3-task-loop
+title 3. One task: how the agents work in tandem
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam ArrowColor #555555
+skinparam SequenceLifeLineBorderColor #999999
+skinparam ParticipantBackgroundColor #FFFFFF
+skinparam ParticipantBorderColor #555555
+skinparam DatabaseBackgroundColor #FFF7E6
+
+participant "/orchestrate\n(main session)" as O
+database "run.json" as S
+participant "rspec-agent" as T
+participant "kit\n(gate)" as K
+participant "Layer specialist\n(by routing table)" as L
+participant "lint-agent" as Q
+
+O -> S : read task, status, allowed files
+O -> O : build handoff: task, spec section,\nplan excerpt, allowed files,\nmatching vendor guidance
+
+== RED ==
+O -> T : handoff (write the failing spec)
+T --> O : report: status, spec file, open questions
+O -> K : kit run red <story> <task> <spec file>
+K --> O : exit 0: the spec fails, as it must
+K -> S : status = red
+note right of O : Gate RED: the spec must fail.\nIt passes already -> gate refused,\nsend back once.
+
+== GREEN ==
+O -> L : handoff + spec paths that must pass
+L --> O : report: status, files changed
+O -> K : kit run green <story> <task> <spec file>
+alt specs pass
+  K --> O : exit 0
+  K -> S : status = green
+else specs fail
+  K --> O : exit 1, gate refused, failures listed
+  O -> K : kit run fail <story> <task>
+  O -> L : once more, with the gate output
+  L --> O : report
+  O -> K : kit run green <story> <task> <spec file>
+  K -> S : status = green, or failed after 2 attempts
+end
+
+== CLEAN ==
+O -> Q : files changed
+Q --> O : report: offences fixed
+O -> K : kit run done <story> <task> <spec file> <files>
+K --> O : exit 0: specs pass, RuboCop clean
+K -> S : status = done
+@enduml
+
+@startuml 4-task-states
+title 4. States of a task in run.json
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam ArrowColor #555555
+skinparam StateBackgroundColor #FFFFFF
+skinparam StateBorderColor #555555
+
+[*] --> pending
+pending --> blocked : a prerequisite failed
+pending --> red : failing spec written,\ngate RED confirmed
+red --> green : specialist's code\npasses the spec
+red --> failed : still failing after 2 attempts
+green --> done : lint clean,\nspec still passes
+green --> failed : lint or refactor breaks it\nand cannot be repaired
+blocked --> pending : prerequisite repaired\n(by you or a rerun)
+failed --> pending : you ask for a rerun
+done --> [*]
+
+note right of failed
+  Recorded in
+  .specify/memory/lessons-learned.md
+  and shown in the final report.
+end note
+
+note right of blocked
+  Other tasks continue.
+  Nothing waits on a blocked task
+  except the tasks that need it.
+end note
+@enduml
+
+@startuml 5-link-graph
+title 5. Sprint plan: order, links and trace
+
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam ArrowColor #555555
+skinparam rectangle {
+  BorderColor #555555
+  BackgroundColor #FFFFFF
+}
+left to right direction
+
+rectangle "Use cases (IEEE 830 specification)" as ucs #F4F4F4 {
+  rectangle "UC-01\nPlace an order" as uc1
+  rectangle "UC-02\nRefund an order" as uc2
+}
+
+rectangle "User stories" as stories #EAF2FB {
+  rectangle "US-001\nCreate order\nsprint: 1" as s1
+  rectangle "US-002\nPay order\nsprint: 2" as s2
+  rectangle "US-003\nRefund order\nsprint: 3" as s3
+  rectangle "US-004\nOrder email\nsprint: 4" as s4
+}
+
+rectangle "Built per story (existing SDD flow)" as built #FFF7E6 {
+  rectangle "spec.md, plan.md,\ntasks.md" as docs
+  rectangle "Tasks\nT001 ... T0nn" as tasks
+  rectangle "Specs and code\n(agents, gates)" as code
+}
+
+uc1 <.. s1 : realises
+uc1 <.. s2 : realises
+uc1 <.. s4 : realises
+uc2 <.. s3 : realises
+
+s1 <-- s2 : needs
+s2 <-- s3 : needs
+s2 <-- s4 : needs
+
+s1 --> docs
+docs --> tasks
+tasks --> code
+
+note bottom of stories
+  Build order is the order of the sprint plan
+  (sprint: 1, 2, 3, 4). It is not changed.
+  "needs" links are checked against it before the run:
+  a story placed before one it needs stops the run.
+  A failed story blocks only the later stories that need it.
+end note
+
+note bottom of built
+  Trace kept in run.json:
+  use case -> story -> tasks -> specs.
+  The final report shows which use cases
+  are fully built, partly built or not started.
+end note
+@enduml
