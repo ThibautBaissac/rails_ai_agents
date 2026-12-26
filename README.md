@@ -330,6 +330,21 @@ vendors:
 
 Needs `git` and `ruby` on the PATH. Without network access the clone fails, the session continues, and the kit works as before.
 
+## Kit commands (`.claude/kit/`)
+
+Wrappers around everyday commands that give an agent a short, structured answer instead of the raw output. Built to the [axi](https://github.com/kunchenguid/axi) principles. Ruby standard library only; `.claude/rules/cli.md` tells the agents to prefer them.
+
+| Command | What the agent reads |
+|---|---|
+| `.claude/kit/kit specs [path] [--full] [--fail-fast] [--only-failures]` | `rspec: 212 examples, 2 failed, 1 pending (14.2s)`, then one row per failure: location, example, error (first 300 characters). `--full` gives the whole message and the application's backtrace lines |
+| `.claude/kit/kit routes [text ...] [--limit N]` | `count: 7 of 143 total`, then verb, path, action, helper for the routes that contain every text. No match prints `routes: 0 of 143 routes match "invoices"` |
+| `.claude/kit/kit` | What the tool is and its commands; `<command> --help` for flags and examples |
+
+- Exit codes: 0 success, 1 failed specs or a command that could not run, 2 usage error. Unknown flags are refused, never ignored
+- Errors are printed on stdout as `error:`, `detail:` and `help:` lines, without the backtrace
+- `specs` runs `bundle exec rspec` with the JSON formatter; `routes` reads `bin/rails routes --expanded`. Neither changes how specs or routes behave
+- Tests: `ruby .claude/kit/test/kit_test.rb`
+
 ## Scripts (`scripts/`)
 
 | Script | Purpose |

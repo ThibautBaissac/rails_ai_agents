@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Short, structured output from RSpec and Rails routes, for agents. Ruby standard library only.
+#   .claude/kit/kit                 what this is and its commands
+#   .claude/kit/kit specs [path]    run RSpec; totals and only the failures
+#   .claude/kit/kit routes [text]   routes as verb, path, action, helper
+
+require_relative "lib/cli"
+
+exit Kit::CLI.new.run(ARGV)

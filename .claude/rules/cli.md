@@ -13,7 +13,13 @@ rm tmp/pids/server.pid                           # Remove stale PID file
 ```
 
 ## Tests (RSpec)
+
+Prefer the kit wrapper: it prints the totals and only the failures. Use raw `rspec` when you need its full output.
+
 ```bash
+.claude/kit/kit specs                            # Full suite: one line when green
+.claude/kit/kit specs spec/models/user_spec.rb:25 --full   # Whole message and backtrace of one failure
+.claude/kit/kit specs spec/services --fail-fast  # Also: --only-failures
 bundle exec rspec                                # Full suite
 bundle exec rspec spec/models/                   # Directory
 bundle exec rspec spec/models/user_spec.rb       # Single file
@@ -61,6 +67,7 @@ bin/rails destroy model User                      # Undo generator
 ```bash
 bin/rails console                                # IRB with app loaded
 bin/rails console --sandbox                      # Auto-rollback on exit
+.claude/kit/kit routes user                      # Preferred: verb, path, action, helper; filtered, with the total
 bin/rails routes                                 # All routes
 bin/rails routes -g user                         # Filter routes by pattern
 ```
