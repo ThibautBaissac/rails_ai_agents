@@ -3,7 +3,8 @@
 require "json"
 
 module Kit
-  # Specs and RuboCop in one answer: the gate between two steps of a task.
+  # Specs, RuboCop and (when the application has its config) rails_best_practices in one answer:
+  # the gate between two steps of a task.
   class Check
     include Output
 
@@ -15,8 +16,11 @@ module Kit
       usage: #{BIN} check [path ...]
         path  spec files (file, file:line, directory) go to RSpec; Ruby files and directories go to RuboCop
               no spec path: the whole suite; no path at all: the whole suite and the whole project
-      output: the `specs` answer, one `rubocop:` line with its offenses, then `check: pass` or `check: fail`
-      exit: 0 both pass, 1 one of them fails or could not run, 2 usage error
+      rails_best_practices also runs when the application has config/rails_best_practices.yml;
+      its warnings in the paths that are not specs count
+      output: the `specs` answer, one `rubocop:` line with its offenses, the `practices` answer,
+              then `check: pass` or `check: fail`
+      exit: 0 all pass, 1 one of them fails or could not run, 2 usage error
       examples:
         #{BIN} check
         #{BIN} check spec/models/user_spec.rb app/models/user.rb
@@ -37,18 +41,28 @@ module Kit
       flag = args.find { |arg| arg.start_with?("-") }
       return unknown_flag(flag, "check", []) if flag
 
+      @args_empty = args.empty?
       specs = Specs.new(out: @out, runner: @runner, root: @root)
       spec_paths = args.grep(SPEC_PATH)
       specs.run(spec_paths)
       clean = rubocop(args)
+      sound = practices(args - spec_paths)
       # A project without any spec yet has nothing to fail; a named spec path without examples is a mistake.
       green = specs.result == :passed || (specs.result == :empty && spec_paths.empty?)
-      @passed = green && clean
+      @passed = green && clean && sound
       @out.puts "check: #{@passed ? 'pass' : 'fail'}"
       @passed ? 0 : 1
     end
 
     private
+
+    # Runs only in an application that has config/rails_best_practices.yml. Spec-only paths have nothing to review.
+    def practices(paths)
+      return true unless Practices.configured?(@root)
+      return true if paths.empty? && !@args_empty
+
+      Practices.new(out: @out, runner: @runner, root: @root).run(paths).zero?
+    end
 
     def rubocop(args)
       paths = args.map { |path| path.sub(/:\d+\z/, "") }.select { |path| path.match?(RUBY_FILE) || File.extname(path).empty? }.uniq

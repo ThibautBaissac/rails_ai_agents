@@ -5,6 +5,7 @@ require_relative "output"
 require_relative "specs"
 require_relative "routes"
 require_relative "stories"
+require_relative "practices"
 require_relative "check"
 require_relative "run"
 
@@ -20,7 +21,8 @@ module Kit
     COMMANDS = {
       "specs" => [Specs, "Run RSpec; print the totals and only the failures"],
       "routes" => [Routes, "List routes as verb, path, action, helper; filter by text"],
-      "check" => [Check, "Specs and RuboCop in one answer: the gate between two steps"],
+      "practices" => [Practices, "rails_best_practices warnings as location and practice"],
+      "check" => [Check, "Specs, RuboCop and rails_best_practices in one answer: the gate between two steps"],
       "stories" => [Stories, "Check a sprint plan; print its stories in build order"],
       "run" => [Run, "State of a sprint run; a task moves on only when its gate passes"]
     }.freeze

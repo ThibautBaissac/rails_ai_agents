@@ -20,7 +20,7 @@ Prefer the kit wrapper: it prints the totals and only the failures. Use raw `rsp
 .claude/kit/kit specs                            # Full suite: one line when green
 .claude/kit/kit specs spec/models/user_spec.rb:25 --full   # Whole message and backtrace of one failure
 .claude/kit/kit specs spec/services --fail-fast  # Also: --only-failures
-.claude/kit/kit check spec/models/user_spec.rb app/models/user.rb   # Specs and RuboCop in one answer; exit 0 only when both pass
+.claude/kit/kit check spec/models/user_spec.rb app/models/user.rb   # Specs, RuboCop and Rails best practices in one answer; exit 0 only when all pass
 bundle exec rspec                                # Full suite
 bundle exec rspec spec/models/                   # Directory
 bundle exec rspec spec/models/user_spec.rb       # Single file
@@ -92,6 +92,13 @@ bin/rails runner "puts User.count"               # Run one-off script
 bin/rails dbconsole                              # Direct database CLI (psql)
 bin/rails middleware                              # List middleware stack
 bin/rails stats                                  # Code statistics
+```
+
+## Rails Best Practices
+```bash
+.claude/kit/kit practices                        # All warnings: location and practice (needs config/rails_best_practices.yml)
+.claude/kit/kit practices app/models/user.rb app/controllers   # Only the warnings in these paths
+bundle exec rails_best_practices .               # Raw output of the tool
 ```
 
 ## Sprint Runs (`/orchestrate`)

@@ -5,7 +5,8 @@
 #   .claude/kit/kit                 what this is and its commands
 #   .claude/kit/kit specs [path]    run RSpec; totals and only the failures
 #   .claude/kit/kit routes [text]   routes as verb, path, action, helper
-#   .claude/kit/kit check [path]    specs and RuboCop in one answer
+#   .claude/kit/kit practices       rails_best_practices warnings
+#   .claude/kit/kit check [path]    specs, RuboCop and practices in one answer
 #   .claude/kit/kit stories <plan>  check a sprint plan; stories in build order
 #   .claude/kit/kit run <command>   state of a sprint run and its gates
 

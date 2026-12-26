@@ -70,10 +70,11 @@ class OrchestratorTest < Minitest::Test
   end
 
   # Runs the CLI with a fake command runner: `rspec` is the report RSpec would write, `rubocop` the JSON it would print.
-  def kit(*argv, rspec: PASSING, rubocop: CLEAN)
+  def kit(*argv, rspec: PASSING, rubocop: CLEAN, practices: [])
     out = StringIO.new
     runner = lambda do |*command|
       @commands << command
+      File.write(command[command.index("--output-file") + 1], JSON.generate(practices)) if command.include?("--output-file") && practices
       File.write(command[command.index("--out") + 1], JSON.generate(rspec)) if command.include?("--out") && rspec
       [command.include?("rubocop") ? JSON.generate(rubocop) : "", "", true]
     end
@@ -198,6 +199,82 @@ class OrchestratorTest < Minitest::Test
     assert_equal 0, code
     assert_includes out, "rubocop: skipped, no Ruby file in the paths"
     assert_equal 1, @commands.length
+  end
+
+  # --- practices ---
+
+  def warning(path, line, message)
+    { "filename" => File.join(@dir, path), "line_number" => line.to_s, "message" => message }
+  end
+
+  def test_practices_needs_the_config_of_the_application
+    out, code = kit("practices")
+    assert_equal 1, code
+    assert_includes out, "error: config/rails_best_practices.yml not found"
+    assert_empty @commands
+  end
+
+  def test_practices_lists_warnings_with_paths_from_the_application_root
+    write("config/rails_best_practices.yml", "")
+    found = [warning("app/models/order.rb", 3, "default_scope is evil"), warning("app/controllers/orders_controller.rb", 9, "Don't rescue Exception")]
+    out, code = kit("practices", practices: found)
+    assert_equal 1, code
+    assert_includes out, "rails_best_practices: 2 warnings\n"
+    assert_includes out, "warnings[2]{location,practice}:"
+    assert_includes out, "  \"app/models/order.rb:3\",default_scope is evil"
+    command = @commands.first
+    assert_equal %w[bundle exec rails_best_practices . --silent --without-color --config config/rails_best_practices.yml --format json], command.first(10)
+    refute_includes command, "--load-plugins"
+  end
+
+  def test_practices_shows_only_the_paths_asked_for_and_passes_when_they_are_clean
+    write("config/rails_best_practices.yml", "")
+    found = [warning("app/models/order.rb", 3, "default_scope is evil"), warning("app/models/order_item.rb", 4, "law of demeter")]
+    out, code = kit("practices", "app/models/order.rb:3", practices: found)
+    assert_equal 1, code
+    assert_includes out, "rails_best_practices: 1 warning in app/models/order.rb (2 in the whole application)"
+    refute_includes out, "order_item"
+    out, code = kit("practices", "app/controllers/", practices: found)
+    assert_equal 0, code
+    assert_equal "rails_best_practices: 0 warnings in app/controllers (2 in the whole application)\n", out
+    assert_equal "rails_best_practices: 0 warnings\n", kit("practices").first
+  end
+
+  def test_practices_truncates_and_reports_a_tool_that_did_not_run
+    write("config/rails_best_practices.yml", "")
+    found = (1..5).map { |line| warning("app/models/order.rb", line, "law of demeter") }
+    out, = kit("practices", "--limit", "2", practices: found)
+    assert_includes out, "count: 2 of 5 total"
+    assert_includes out, "warnings[2]{location,practice}:"
+    out, code = kit("practices", practices: nil)
+    assert_equal 1, code
+    assert_includes out, "error: rails_best_practices did not produce a report"
+    assert_includes out, "gem \"rails_best_practices\""
+    assert_equal 2, kit("practices", "--limit", "none").last
+    assert_equal 2, kit("practices", "--loud").last
+  end
+
+  def test_check_includes_practices_only_when_the_application_has_the_config
+    kit("check", "spec/models/order_spec.rb", "app/models/order.rb")
+    assert(@commands.none? { |command| command.include?("rails_best_practices") })
+
+    write("config/rails_best_practices.yml", "")
+    found = [warning("app/models/order.rb", 3, "default_scope is evil")]
+    out, code = kit("check", "spec/models/order_spec.rb", "app/models/order.rb", practices: found)
+    assert_equal 1, code
+    assert_includes out, "rails_best_practices: 1 warning in app/models/order.rb"
+    assert_includes out, "check: fail"
+    out, code = kit("check", "spec/models/order_spec.rb", "app/models/order_item.rb", practices: found)
+    assert_equal 0, code
+    assert_includes out, "rails_best_practices: 0 warnings in app/models/order_item.rb (1 in the whole application)\ncheck: pass"
+    assert_equal 1, kit("check", practices: found).last
+  end
+
+  def test_check_with_only_spec_paths_does_not_run_practices
+    write("config/rails_best_practices.yml", "")
+    out, code = kit("check", "spec/models/order_spec.rb")
+    assert_equal 0, code
+    refute_includes out, "rails_best_practices"
   end
 
   # --- run: start, status ---

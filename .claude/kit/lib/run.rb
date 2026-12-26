@@ -18,7 +18,7 @@ module Kit
         tasks <US-id> <tasks.md>                 read the story's tasks; each gets its agent from routing.md
         red <US-id> <task> <spec path ...>       gate: the new spec must fail; the task becomes red
         green <US-id> <task> [path ...]          gate: the specs must pass; the task becomes green
-        done <US-id> <task> [path ...]           gate: specs and RuboCop must pass; the task becomes done
+        done <US-id> <task> [path ...]           gate: the check (specs, RuboCop, practices) must pass; the task becomes done
         fail <US-id> <task> [--note text]        count a failed attempt; the second one fails the task and its story
         report [--trace]                         stories and use cases built; --trace adds use case, story, task, files
       state file: #{RunState::PATH}

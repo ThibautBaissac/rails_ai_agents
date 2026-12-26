@@ -1,6 +1,6 @@
 # Rails AI Agents
 
-A production-ready Claude Code setup for Ruby on Rails development: **19 specialized agents**, **30 slash commands** (including the [SDD kit](#spec-driven-development-sdd-kit) and the [`/orchestrate` gateway](#orchestrator-orchestrate)), **19 skills**, **14 rules** (11 path-scoped + 3 always-on), **1 MCP**, and **6 lifecycle hooks**. Drop it into your project and your AI assistant instantly knows Rails conventions, TDD workflows, and production patterns.
+A production-ready Claude Code setup for Ruby on Rails development: **19 specialized agents**, **30 slash commands** (including the [SDD kit](#spec-driven-development-sdd-kit) and the [`/orchestrate` gateway](#orchestrator-orchestrate)), **19 skills**, **15 rules** (12 path-scoped + 3 always-on), **1 MCP**, and **6 lifecycle hooks**. Drop it into your project and your AI assistant instantly knows Rails conventions, TDD workflows, and production patterns.
 
 Also includes:
 - [`/orchestrate`](#orchestrator-orchestrate) — one gateway that builds the user stories of a sprint plan in the given order, with the agents working in tandem.
@@ -28,6 +28,7 @@ cp -r .claude/ /path/to/your-rails-app/.claude/
 | Default setup (layered architecture, RSpec, Pundit, PostgreSQL) | `.claude/` |
 | 37signals-style conventions (rich models, concerns, Minitest) | `.claude_37signals/` **instead of** `.claude/` |
 | Spec Driven Development commands (`/sdd:*`, `/sdd-change:*`) | `.specify/` in addition to your chosen `.claude*` pack |
+| [rails_best_practices](#rails-best-practices-configrails_best_practicesyml) checks, tuned to this kit | `config/rails_best_practices.yml` into your app's `config/`, and add the gem |
 | Statusline | `statusline/` |
 | Sentry integration | `mcp/sentry_monitor/` |
 
@@ -138,9 +139,9 @@ Run these scripts after adding, removing, or renaming any skill or rule. If Code
 
 ### Rules (`.claude/rules/`)
 
-14 rules: 11 path-scoped (auto-load when Claude works on matching files) and 3 always-on.
+15 rules: 12 path-scoped (auto-load when Claude works on matching files) and 3 always-on.
 
-#### Path-scoped (11)
+#### Path-scoped (12)
 
 | Rule | Scoped to |
 |---|---|
@@ -155,6 +156,7 @@ Run these scripts after adding, removing, or renaming any skill or rule. If Code
 | `views.md` | `app/views/**`, `app/components/**`, `app/presenters/**` |
 | `testing.md` | `spec/**` |
 | `anti-patterns.md` | `app/**/*.rb`, `spec/**/*.rb` |
+| `rails-best-practices.md` | `app/**`, `config/routes.rb`, `db/migrate/**`, `db/seeds.rb` (only when the app has `config/rails_best_practices.yml`) |
 
 #### Always-on (3)
 
@@ -368,8 +370,30 @@ vendors:
 | Vendor | What the kit takes from it |
 |---|---|
 | [axi](https://github.com/kunchenguid/axi) | Ten principles for scripts and tools that agents run (compact output, small default fields, truncation, totals, clear empty states, structured errors, no prompts). Applied when planning, writing and reviewing rake tasks, scripts, hooks, CLIs and MCP tools, so their output costs fewer tokens and needs fewer follow-up calls |
+| [rails_best_practices](https://github.com/flyerhzm/rails_best_practices) | The description of each Rails practice it checks (models, controllers, views, routes, mailers, migrations). Read when planning and reviewing such code and when a warning needs explaining. The checks themselves run from the gem in the application; see [Rails best practices](#rails-best-practices-configrails_best_practicesyml) |
 
 Needs `git` and `ruby` on the PATH. Without network access the clone fails, the session continues, and the kit works as before.
+
+## Rails best practices (`config/rails_best_practices.yml`)
+
+The kit adopts [rails_best_practices](https://github.com/flyerhzm/rails_best_practices) without a new agent: the existing agents write to its checks and the existing gate runs them.
+
+```bash
+cp config/rails_best_practices.yml /path/to/your-rails-app/config/   # the path the tool reads by default
+# in the application's Gemfile:  gem "rails_best_practices", group: :development
+.claude/kit/kit practices                       # all warnings, as location and practice
+.claude/kit/kit practices app/models/order.rb   # only the warnings in the files you changed
+```
+
+| Piece | What it does |
+|---|---|
+| `config/rails_best_practices.yml` | The checks that are on, grouped by layer, with the reason for each one that is off: style checks (RuboCop owns style), unused-method checks (too many false findings for a gate), Capistrano and Sprockets checks (not in this stack). `CheckSaveReturnValue` and `CheckDestroyReturnValue` are on, beyond the tool's default set |
+| `.claude/rules/rails-best-practices.md` | Loads for every agent that works under `app/`, `config/routes.rb` or `db/`: write to the checks, run `kit practices` on the files you changed, fix the code and never the config. Its table says where this kit puts the code when the tool says "into model", "into helper" or "use observer": a service, a form object, a policy, a presenter or a ViewComponent |
+| `.claude/vendors.yaml` | Pins the repository as a read-only reference: the README and one review file per practice, for planning, reviewing and explaining a warning |
+| `.claude/kit/kit practices` | Runs the gem with the application's config and prints only location and practice. The whole application is analysed; path arguments filter the answer |
+| `.claude/kit/kit check` | Includes the practices when the application has the config, so the `done` gate of `/orchestrate` refuses a task whose files have a warning |
+
+Without `config/rails_best_practices.yml` in the application nothing changes: the rule does not apply and `kit check` does not run the tool. With the file but without the gem, `kit check` fails and says which line to add to the Gemfile. The kit never passes `--load-plugins`, which would run Ruby code from the analysed project.
 
 ## Kit commands (`.claude/kit/`)
 
@@ -379,7 +403,8 @@ Wrappers around everyday commands that give an agent a short, structured answer 
 |---|---|
 | `.claude/kit/kit specs [path] [--full] [--fail-fast] [--only-failures]` | `rspec: 212 examples, 2 failed, 1 pending (14.2s)`, then one row per failure: location, example, error (first 300 characters). `--full` gives the whole message and the application's backtrace lines |
 | `.claude/kit/kit routes [text ...] [--limit N]` | `count: 7 of 143 total`, then verb, path, action, helper for the routes that contain every text. No match prints `routes: 0 of 143 routes match "invoices"` |
-| `.claude/kit/kit check [path ...]` | The `specs` answer, `rubocop: 3 files, 0 offenses` with one row per offense, then `check: pass` or `check: fail`. The gate between two steps of a task |
+| `.claude/kit/kit practices [path ...] [--limit N]` | `rails_best_practices: 2 warnings in app/models (5 in the whole application)`, then location and practice per warning. Needs `config/rails_best_practices.yml` in the application |
+| `.claude/kit/kit check [path ...]` | The `specs` answer, `rubocop: 3 files, 0 offenses` with one row per offense, the `practices` answer when the application has its config, then `check: pass` or `check: fail`. The gate between two steps of a task |
 | `.claude/kit/kit stories <sprint plan \| US-id ...>` | `plan: sound, 3 stories in build order`, then order, id, title, status, points, needs, use cases. Problems (missing story or use case, a story placed before one it needs, a circle) are listed and exit with 1 |
 | `.claude/kit/kit run <command>` | State of a sprint run in `.specify/orchestrator/run.json`: `start`, `status`, `story`, `tasks`, the gates `red`, `green`, `done`, `fail`, and `report`. Every answer ends with a `next:` line |
 | `.claude/kit/kit` | What the tool is and its commands; `<command> --help` for flags and examples |
@@ -387,6 +412,7 @@ Wrappers around everyday commands that give an agent a short, structured answer 
 - Exit codes: 0 success, 1 failed specs or a command that could not run, 2 usage error. Unknown flags are refused, never ignored
 - Errors are printed on stdout as `error:`, `detail:` and `help:` lines, without the backtrace
 - `specs` runs `bundle exec rspec` with the JSON formatter; `routes` reads `bin/rails routes --expanded`. Neither changes how specs or routes behave
+- `practices` runs `bundle exec rails_best_practices . --format json` with `config/rails_best_practices.yml`
 - `check` runs `bundle exec rubocop --format json` and never corrects anything; `run` moves a task only when RSpec or the check gives the result its gate asks for
 - Tests: `ruby .claude/kit/test/kit_test.rb` and `ruby .claude/kit/test/orchestrator_test.rb`
 

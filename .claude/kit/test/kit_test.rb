@@ -86,7 +86,7 @@ class KitTest < Minitest::Test
     assert_equal 0, code
     assert_match(/^bin: .*kit$/, out)
     assert_match(/^description: /, out)
-    assert_includes out, "commands[5]{command,does}:"
+    assert_includes out, "commands[6]{command,does}:"
   end
 
   def test_unknown_command_is_a_usage_error

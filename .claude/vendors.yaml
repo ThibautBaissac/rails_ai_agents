@@ -30,3 +30,22 @@ vendors:
       - stage: review
         when: the diff touches such a script or tool
         read: .agents/skills/axi/SKILL.md
+
+  rails_best_practices:
+    url: https://github.com/flyerhzm/rails_best_practices.git
+    ref: 1352f9cea6cb9ed583251b1d51785645fde4fd58
+    paths:
+      - /MIT_LICENSE
+      - /README.md
+      - /rails_best_practices.yml
+      - /lib/rails_best_practices/reviews/
+    apply:
+      - stage: plan
+        when: the feature adds or changes models, controllers, views, routes, mailers or migrations
+        read: README.md
+      - stage: implement
+        when: a rails_best_practices warning needs explaining; read the review file named after the practice
+        read: lib/rails_best_practices/reviews/
+      - stage: review
+        when: the diff touches app/, config/routes.rb or db/
+        read: README.md

@@ -50,7 +50,7 @@ Steps and who gets them:
 |---|---|---|
 | RED | `rspec-agent` | `kit run red`: the spec must fail |
 | GREEN | the agent from `routing.md` | `kit run green`: the specs must pass |
-| CLEAN | `lint-agent` | `kit run done`: specs and RuboCop must pass |
+| CLEAN | `lint-agent` | `kit run done`: specs and RuboCop must pass, and Rails best practices when the application has `config/rails_best_practices.yml` |
 | REFACTOR | `tdd-refactoring-agent`, once per phase | `kit check`: if it fails, the refactor is undone |
 
 ## Report: agent to gateway
@@ -119,7 +119,7 @@ A story that needs a story that is set aside stays `waiting` and is passed over;
 | `pending` | not started | `run tasks` |
 | `red` | its spec exists and fails | `run red` |
 | `green` | its specs pass | `run green` |
-| `done` | specs pass and RuboCop is clean | `run done` |
+| `done` | specs pass, RuboCop is clean, no Rails best practices warning in the task's files | `run done` |
 | `failed` | two attempts failed | `run fail`, twice |
 
 A task ticked `[X]` in `tasks.md` when it is first read is `done`. A task whose agent is `main` goes from `pending` to `done`. Reading `tasks.md` again keeps the state of every task already known.
