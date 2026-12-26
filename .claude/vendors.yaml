@@ -1,0 +1,32 @@
+# Third-party repositories the agents use as read-only references.
+#
+# `ruby .claude/hooks/vendors.rb sync` clones each one into `.claude/vendors/<name>` at its pinned commit.
+# The SessionStart hook runs it, so the first session of a project clones them.
+#
+#   url    Repository to clone (https://, ssh:// or git@).
+#   ref    Full 40-character commit SHA. Branches and tags are refused: a pinned commit cannot change under you.
+#   paths  Optional. Check out only these paths (gitignore-style patterns). Leave it out for the whole repository.
+#   apply  Where the kit uses it. `stage` is the kit stage, `when` says which work it covers, `read` is the file
+#          (inside the clone) to read before doing that work.
+#
+# To update a vendor, change `ref` and run sync again. Never edit the files under `.claude/vendors/`.
+
+vendors:
+  axi:
+    url: https://github.com/kunchenguid/axi.git
+    ref: 15742d1e10b0e04949ea830eeea0d9204d5762c9
+    paths:
+      - /LICENSE
+      - /principles.yaml
+      - /.agents/skills/axi/
+      - /docs/readme-reference.md
+    apply:
+      - stage: plan
+        when: the feature adds or changes a script, rake task, hook, CLI or MCP tool that an agent will run
+        read: .agents/skills/axi/SKILL.md
+      - stage: implement
+        when: writing the output, errors, flags or exit codes of such a script or tool
+        read: .agents/skills/axi/SKILL.md
+      - stage: review
+        when: the diff touches such a script or tool
+        read: .agents/skills/axi/SKILL.md

@@ -14,3 +14,7 @@
 .claude/projects/
 .claude/todos/
 .claude/settings.local.json
+
+# Repositories cloned from .claude/vendors.yaml
+.claude/vendors/*
+!.claude/vendors/.gitignore

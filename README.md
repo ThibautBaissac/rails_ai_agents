@@ -163,6 +163,7 @@ Run these scripts after adding, removing, or renaming any skill or rule. If Code
 | Hook | Event | What it does |
 |---|---|---|
 | **SessionStart** | Session begins | Injects project context (branch, Ruby/Rails version, pending migrations) |
+| **SessionStart** | Session begins | Clones the repositories in `.claude/vendors.yaml` on the first run, then prints where each one applies |
 | **PostToolUse** | After Edit/Write | Auto-formats Ruby files with RuboCop |
 | **PreToolUse** | Before Bash | Blocks destructive commands (rm -rf, DROP TABLE, force push to main) |
 | **TaskCompleted** | Task marked done | Quality gate: reminds to run tests and linting |
@@ -299,6 +300,35 @@ For bug fixes and small features that don't need the full SDD ceremony. Three co
 | Refactor touching 6+ files | `/sdd:specify` |
 
 The lightweight pipeline warns you if your change looks too complex (>3 acceptance criteria or >6 files affected) and suggests switching to the full pipeline.
+
+## Vendors (`.claude/vendors.yaml`)
+
+Third-party repositories the agents use as read-only references. The file lists each repository with its URL and a pinned commit. Nothing from them is copied into the kit.
+
+```yaml
+vendors:
+  axi:
+    url: https://github.com/kunchenguid/axi.git
+    ref: 15742d1e10b0e04949ea830eeea0d9204d5762c9   # full commit SHA; branches and tags are refused
+    paths: [/LICENSE, /.agents/skills/axi/]         # optional: check out only these paths
+    apply:
+      - stage: review
+        when: the diff touches a script or tool that an agent will run
+        read: .agents/skills/axi/SKILL.md
+```
+
+- **First run:** the SessionStart hook runs `ruby .claude/hooks/vendors.rb sync`, which clones each repository into `.claude/vendors/<name>` at its commit. Later sessions find the clone and only print the table. The folder is git-ignored
+- **Use:** the hook prints an `apply` table (vendor, stage, when, file). `.claude/rules/vendors.md` tells the agents to read that file before matching work at that stage, and that the kit's own rules win on conflict
+- **Unchanged:** the clone is never edited. A clone with local edits is reported as `modified` and the command exits with 1
+- **Update:** change `ref`, then run `ruby .claude/hooks/vendors.rb sync`. `ruby .claude/hooks/vendors.rb` shows the state without changing anything
+- **Add a vendor:** add an entry with `url`, `ref` and `apply`. Read the repository at that commit first: the agents will follow the file you point them to
+- **Remove:** delete the entry and its folder under `.claude/vendors/`. With no entries the hook prints one line
+
+| Vendor | What the kit takes from it |
+|---|---|
+| [axi](https://github.com/kunchenguid/axi) | Ten principles for scripts and tools that agents run (compact output, small default fields, truncation, totals, clear empty states, structured errors, no prompts). Applied when planning, writing and reviewing rake tasks, scripts, hooks, CLIs and MCP tools, so their output costs fewer tokens and needs fewer follow-up calls |
+
+Needs `git` and `ruby` on the PATH. Without network access the clone fails, the session continues, and the kit works as before.
 
 ## Scripts (`scripts/`)
 

@@ -12,6 +12,12 @@
             "command": "echo \"Project: $(basename $(git rev-parse --show-toplevel 2>/dev/null || pwd)) | Branch: $(git branch --show-current 2>/dev/null || echo 'N/A') | Ruby: $(ruby -v 2>/dev/null | cut -d' ' -f2 || echo 'N/A') | Rails: $(bundle exec rails -v 2>/dev/null | cut -d' ' -f2 || echo 'N/A') | Pending migrations: $(bundle exec rails db:migrate:status 2>/dev/null | grep -c 'down' || echo '0')\"",
             "timeout": 15,
             "statusMessage": "Loading project context..."
+          },
+          {
+            "type": "command",
+            "command": "command -v ruby >/dev/null 2>&1 && ruby \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/vendors.rb\" sync || true",
+            "timeout": 120,
+            "statusMessage": "Syncing vendors..."
           }
         ]
       }
