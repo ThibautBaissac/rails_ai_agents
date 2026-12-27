@@ -1,4 +1,5 @@
 anti-patterns
+caveman
 cli-tools
 cli
 controllers
@@ -9,6 +10,8 @@ models
 policies
 principles
 queries
+rails-best-practices
 services
 testing
+vendors
 views
