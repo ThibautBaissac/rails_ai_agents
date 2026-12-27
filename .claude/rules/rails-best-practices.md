@@ -1,6 +1,7 @@
 ---
 paths:
-  - "app/**/*"
+  - "app/**/*.rb"
+  - "app/**/*.erb"
   - "config/routes.rb"
   - "db/migrate/**/*.rb"
   - "db/seeds.rb"
@@ -9,7 +10,7 @@ paths:
 
 # Rails Best Practices
 
-The application follows the checks of [rails_best_practices](https://github.com/flyerhzm/rails_best_practices) that are switched on in `config/rails_best_practices.yml`. Applies only when that file exists in the application.
+The application follows the checks of [rails_best_practices](https://github.com/flyerhzm/rails_best_practices) that are switched on in `config/rails_best_practices.yml`. Applies only when that file exists in the application, and only to Rails code: Ruby and ERB files. It does not apply to JavaScript, CSS or the kit's own scripts.
 
 - **Write to the practices.** Before writing a model, controller, view, route, mailer or migration, know the checks in `config/rails_best_practices.yml` for that layer and write code that passes them
 - **Check your own work.** After changing files under `app/`, `config/routes.rb` or `db/`, run `.claude/kit/kit practices <the files you changed>` and fix every warning in them before you report the work as done

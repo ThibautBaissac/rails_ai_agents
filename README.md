@@ -156,7 +156,7 @@ Run these scripts after adding, removing, or renaming any skill or rule. If Code
 | `views.md` | `app/views/**`, `app/components/**`, `app/presenters/**` |
 | `testing.md` | `spec/**` |
 | `anti-patterns.md` | `app/**/*.rb`, `spec/**/*.rb` |
-| `rails-best-practices.md` | `app/**`, `config/routes.rb`, `db/migrate/**`, `db/seeds.rb` (only when the app has `config/rails_best_practices.yml`) |
+| `rails-best-practices.md` | `app/**/*.rb`, `app/**/*.erb`, `config/routes.rb`, `db/migrate/**`, `db/seeds.rb` (only when the app has `config/rails_best_practices.yml`) |
 
 #### Always-on (3)
 
@@ -388,7 +388,7 @@ cp config/rails_best_practices.yml /path/to/your-rails-app/config/   # the path 
 | Piece | What it does |
 |---|---|
 | `config/rails_best_practices.yml` | The checks that are on, grouped by layer, with the reason for each one that is off: style checks (RuboCop owns style), unused-method checks (too many false findings for a gate), Capistrano and Sprockets checks (not in this stack). `CheckSaveReturnValue` and `CheckDestroyReturnValue` are on, beyond the tool's default set |
-| `.claude/rules/rails-best-practices.md` | Loads for every agent that works under `app/`, `config/routes.rb` or `db/`: write to the checks, run `kit practices` on the files you changed, fix the code and never the config. Its table says where this kit puts the code when the tool says "into model", "into helper" or "use observer": a service, a form object, a policy, a presenter or a ViewComponent |
+| `.claude/rules/rails-best-practices.md` | Loads for every agent that works on Ruby or ERB files under `app/`, on `config/routes.rb` or on `db/` (not for JavaScript or CSS): write to the checks, run `kit practices` on the files you changed, fix the code and never the config. Its table says where this kit puts the code when the tool says "into model", "into helper" or "use observer": a service, a form object, a policy, a presenter or a ViewComponent |
 | `.claude/vendors.yaml` | Pins the repository as a read-only reference: the README and one review file per practice, for planning, reviewing and explaining a warning |
 | `.claude/kit/kit practices` | Runs the gem with the application's config and prints only location and practice. The whole application is analysed; path arguments filter the answer |
 | `.claude/kit/kit check` | Includes the practices when the application has the config, so the `done` gate of `/orchestrate` refuses a task whose files have a warning |
